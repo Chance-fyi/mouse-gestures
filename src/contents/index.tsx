@@ -1,5 +1,5 @@
-import cssText from "data-text:~style.css"
-import type { PlasmoCSConfig, PlasmoGetOverlayAnchor } from "plasmo"
+import cssText from "data-text:./overlay.css"
+import type { PlasmoCSConfig, PlasmoMountShadowHost } from "plasmo"
 import { useEffect, useRef, useState } from "react"
 
 import { sendToBackground } from "@plasmohq/messaging"
@@ -34,8 +34,28 @@ export const getStyle = () => {
   return style
 }
 
-export const getOverlayAnchor: PlasmoGetOverlayAnchor = async () =>
-  document.querySelector("body")
+// The canvas is viewport-fixed. A Plasmo overlay anchor would measure the page
+// on every subtree mutation and poll its visibility while gestures are idle.
+export const mountShadowHost: PlasmoMountShadowHost = ({ shadowHost }) => {
+  if (window === window.top && shadowHost instanceof HTMLElement) {
+    shadowHost.style.visibility = "visible"
+  }
+
+  let root: HTMLElement | null = null
+  const attach = () => {
+    if (root !== document.documentElement) {
+      root = document.documentElement
+      observer.disconnect()
+      observer.observe(document, { childList: true })
+      if (root) observer.observe(root, { childList: true })
+    }
+    if (root && !shadowHost.isConnected) root.prepend(shadowHost)
+  }
+
+  const observer = new MutationObserver(attach)
+  observer.observe(document, { childList: true })
+  attach()
+}
 
 const localConfigStorage = new Storage({ area: "local" })
 const localConfigStorageKey = {
@@ -65,27 +85,6 @@ export default () => {
   useEffect(() => {
     dragGestureConfiguredRef.current = getDragGestureConfigured(localConfig)
   }, [localConfig])
-
-  // Re-attach plasmo-csui shadow host if page DOM updates remove it
-  useEffect(() => {
-    if (window !== window.top) return
-    const root = canvasRef.current?.getRootNode() as ShadowRoot
-    const shadowHost = root?.host as HTMLElement
-    if (!shadowHost) return
-
-    shadowHost.style.visibility = "visible"
-
-    const observer = new MutationObserver(() => {
-      if (!shadowHost.isConnected && document.body) {
-        document.body.appendChild(shadowHost)
-      }
-    })
-    observer.observe(document.documentElement, {
-      childList: true,
-      subtree: true
-    })
-    return () => observer.disconnect()
-  }, [])
 
   let os: string
   const isIframe = window !== window.top
@@ -277,10 +276,7 @@ export default () => {
   return (
     !isIframe && (
       <>
-        <canvas
-          ref={canvasRef}
-          className="w-screen h-screen fixed top-0 left-0 z-[888] pointer-events-none"
-        />
+        <canvas ref={canvasRef} />
         {tooltipVisible && (
           <div
             style={syncConfig.tooltipStyle ?? SyncConfig.default.tooltipStyle}>

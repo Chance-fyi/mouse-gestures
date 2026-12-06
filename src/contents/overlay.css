@@ -1,0 +1,22 @@
+/* Injected into every page. Keep the options UI stylesheet out of this shadow root. */
+:host {
+  font-family: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  line-height: 1.5;
+}
+
+div,
+canvas {
+  box-sizing: border-box;
+  border: 0 solid #e5e7eb;
+}
+
+canvas {
+  display: block;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 888;
+  pointer-events: none;
+}
